@@ -1,6 +1,41 @@
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 import * as authRepository from "../repositories/auth.repositry.js"
 import ApiError from "../utils/ApiError.js";
+
+
+const generateAccessAndRefreshTokens = async (user) => {
+    try {
+      const accessToken = jwt.sign(
+        {
+          _id: user._id,
+          email: user.email,
+          username: user.username,
+        },
+        process.env.ACCESS_TOKEN_SECRET,
+        {
+          expiresIn: process.env.ACCESS_TOKEN_EXPIRY,
+        }
+      );
+  
+      const refreshToken = jwt.sign(
+        {
+          _id: user._id,
+        },
+        process.env.REFRESH_TOKEN_SECRET,
+        {
+          expiresIn: process.env.REFRESH_TOKEN_EXPIRY,
+        }
+      );
+  
+      user.refreshToken = refreshToken;
+      await user.save();
+  
+      return { accessToken, refreshToken };
+    } catch (error) {
+      throw new ApiError(500, "Failed to generate access and refresh tokens");
+    }
+  };
 
 export const registerUser = async (userData) => {
   const { fullName, username, email, password } = userData;
@@ -44,3 +79,48 @@ export const registerUser = async (userData) => {
 
   return user;
 };
+
+
+export const loginUser = async (userData) => {
+    const { email, password } = userData;
+  
+  
+    if ([email, password].some((field) => !field || field.trim() === "")) {
+      throw new ApiError(400, "Email and Password are required");
+    }
+  
+   
+    const user = await authRepository.findUserByEmail(email);
+  
+    if (!user) {
+      throw new ApiError(404, "User not found");
+    }
+  
+  
+    const isPasswordCorrect = await bcrypt.compare(password, user.password);
+  
+    if (!isPasswordCorrect) {
+      throw new ApiError(401, "Invalid email or password");
+    }
+  
+  
+    const { accessToken, refreshToken } =
+      await generateAccessAndRefreshTokens(user);
+  
+  
+    const userResponse = {
+      _id: user._id,
+      fullName: user.fullName,
+      username: user.username,
+      email: user.email,
+      role: user.role,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    };
+  
+    return {
+      user: userResponse,
+      accessToken,
+      refreshToken,
+    };
+  };
