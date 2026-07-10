@@ -37,6 +37,44 @@ const generateAccessAndRefreshTokens = async (user) => {
     }
   };
 
+
+export const refreshAccessToken = async (incomingRefreshToken) => {
+    if (!incomingRefreshToken) {
+      throw new ApiError(401, "Unauthorized request");
+    }
+  
+    try {
+      // Verify Refresh Token
+      const decodedToken = jwt.verify(
+        incomingRefreshToken,
+        process.env.REFRESH_TOKEN_SECRET
+      );
+  
+      // Find User
+      const user = await authRepository.findUserById(decodedToken._id);
+  
+      if (!user) {
+        throw new ApiError(404, "User not found");
+      }
+  
+      // Compare Refresh Token with DB
+      if (user.refreshToken !== incomingRefreshToken) {
+        throw new ApiError(401, "Refresh token is invalid or expired");
+      }
+  
+      // Generate New Tokens
+      const { accessToken, refreshToken } =
+        await generateAccessAndRefreshTokens(user);
+  
+      return {
+        accessToken,
+        refreshToken,
+      };
+    } catch (error) {
+      throw new ApiError(401, "Invalid or expired refresh token");
+    }
+  };
+
 export const registerUser = async (userData) => {
   const { fullName, username, email, password } = userData;
   if (
