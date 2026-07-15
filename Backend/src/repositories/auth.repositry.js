@@ -13,5 +13,23 @@ export const createUser = async (userData) => {
 };
 
 export const findUserById = async (id) => {
-    return await User.findById(id).select("-password -refreshToken");
-  };
+  return await User.findById(id).select("-password -refreshToken");
+};
+
+export const findUserByIdWithRefreshToken = async (id) => {
+  return await User.findById(id).select("-password");
+};
+
+export const removeRefreshToken = async (userId) => {
+  return await User.findByIdAndUpdate(
+    userId,
+    {
+      $set: {
+        refreshToken: "",
+      },
+    },
+    {
+      new: true,
+    },
+  );
+};
